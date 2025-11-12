@@ -957,6 +957,106 @@
     display: block;
 }
 
+/* Multiple Providers Grid Layout */
+.oc .subscription-providers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    padding: 8px 0;
+    max-width: 100%;
+    width: 100%;
+}
+
+.oc .provider-card {
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 12px;
+    transition: all 0.2s ease;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.oc .provider-card:hover {
+    box-shadow: var(--shadow-md);
+    border-color: var(--primary-color);
+}
+
+.oc .provider-card-header {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.oc .provider-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--primary-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oc .provider-card-body {
+    font-size: 12px;
+}
+
+.oc .provider-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    gap: 8px;
+}
+
+.oc .provider-info-row:last-child {
+    margin-bottom: 0;
+}
+
+.oc .provider-label {
+    color: var(--text-secondary);
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.oc .provider-value {
+    color: var(--text-primary);
+    font-weight: 600;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.oc .provider-expire {
+    font-size: 11px;
+}
+
+/* Dark mode support for provider cards */
+.oc[data-darkmode="true"] .provider-card {
+    background: var(--bg-white);
+    border-color: var(--border-light);
+}
+
+.oc[data-darkmode="true"] .provider-card:hover {
+    box-shadow: 0 2px 8px rgba(255, 255, 255, 0.05);
+    border-color: var(--primary-color);
+}
+
+.oc[data-darkmode="true"] .provider-name {
+    color: var(--primary-color);
+}
+
+.oc[data-darkmode="true"] .provider-label {
+    color: var(--text-secondary);
+}
+
+.oc[data-darkmode="true"] .provider-value {
+    color: var(--text-primary);
+}
+
 .oc .subscription-loading,
 .oc .subscription-error,
 .oc .subscription-no-info {
@@ -2943,35 +3043,46 @@
             container.style.display = 'flex';
 
             if (data && data.sub_info && data.sub_info !== "No Sub Info Found") {
-                if (progressSection) {
-                    progressSection.style.display = 'flex';
-                }
-
-                if (!progressFill || !infoText) return;
-
-                var percent = data.percent || 0;
-                var used = data.surplus || data.used || '0 B';
-                var total = data.total || '0 B';
-                var expire = data.expire || '';
-                var daysLeft = data.day_left || 0;
-
-                progressFill.style.width = percent + '%';
-                progressFill.className = 'subscription-progress-fill ' + 
-                    (percent >= 50 ? 'high' : (percent >= 20 ? 'medium' : 'low'));
-
-                var infoString = used + ' / ' + total + ' (' + percent + '%)';
-                if (expire && daysLeft > 0) {
-                    infoString += ' • ' + '<%:Remaining%> ' + daysLeft + ' <%:days%>';
-                    infoString += ' • ' + '<%:Expire Date%>: ' + expire;
-                }
-
-                infoText.textContent = infoString;
-                if (infoText.scrollWidth > infoText.clientWidth) {
-                    infoText.title = infoString;
+                // Check if data contains multiple providers
+                if (data.providers && Array.isArray(data.providers)) {
+                    if (data.providers.length > 1) {
+                        // Display multiple provider cards
+                        this.displayMultipleProviders(data.providers, progressSection);
+                    } else if (data.providers.length === 1) {
+                        // Display single provider using current single-line format
+                        this.displaySingleProvider(data.providers[0], progressSection, progressFill, infoText);
+                    }
                 } else {
-                    infoText.title = '';
-                }
+                    // Backward compatible: single subscription (no providers array)
+                    if (progressSection) {
+                        progressSection.style.display = 'flex';
+                    }
 
+                    if (!progressFill || !infoText) return;
+
+                    var percent = data.percent || 0;
+                    var used = data.surplus || data.used || '0 B';
+                    var total = data.total || '0 B';
+                    var expire = data.expire || '';
+                    var daysLeft = data.day_left || 0;
+
+                    progressFill.style.width = percent + '%';
+                    progressFill.className = 'subscription-progress-fill ' +
+                        (percent >= 50 ? 'high' : (percent >= 20 ? 'medium' : 'low'));
+
+                    var infoString = used + ' / ' + total + ' (' + percent + '%)';
+                    if (expire && daysLeft > 0) {
+                        infoString += ' • ' + '<%:Remaining%> ' + daysLeft + ' <%:days%>';
+                        infoString += ' • ' + '<%:Expire Date%>: ' + expire;
+                    }
+
+                    infoText.textContent = infoString;
+                    if (infoText.scrollWidth > infoText.clientWidth) {
+                        infoText.title = infoString;
+                    } else {
+                        infoText.title = '';
+                    }
+                }
             } else {
                 if (progressSection) {
                     progressSection.style.display = 'none';
@@ -2981,6 +3092,118 @@
             if (detailsSection) {
                 detailsSection.style.display = 'flex';
             }
+        },
+
+        displaySingleProvider: function(provider, progressSection, progressFill, infoText) {
+            if (progressSection) {
+                // Reset to single provider layout
+                progressSection.innerHTML = '';
+                progressSection.style.display = 'flex';
+                progressSection.className = '';
+
+                // Recreate progress bar structure
+                var progressBar = document.createElement('div');
+                progressBar.className = 'subscription-progress-bar';
+
+                progressFill = document.createElement('div');
+                progressFill.className = 'subscription-progress-fill';
+                progressBar.appendChild(progressFill);
+
+                infoText = document.createElement('div');
+                infoText.className = 'subscription-info-text';
+
+                progressSection.appendChild(progressBar);
+                progressSection.appendChild(infoText);
+            }
+
+            if (!progressFill || !infoText) return;
+
+            var percent = provider.percent || 0;
+            var used = provider.used || '0 B';
+            var total = provider.total || '0 B';
+            var expire = provider.expire || '';
+            var daysLeft = provider.day_left || 0;
+
+            progressFill.style.width = percent + '%';
+            progressFill.className = 'subscription-progress-fill ' +
+                (percent >= 50 ? 'high' : (percent >= 20 ? 'medium' : 'low'));
+
+            var infoString = used + ' / ' + total + ' (' + percent + '%)';
+            if (expire && daysLeft > 0) {
+                infoString += ' • ' + '<%:Remaining%> ' + daysLeft + ' <%:days%>';
+                infoString += ' • ' + '<%:Expire Date%>: ' + expire;
+            }
+
+            infoText.textContent = infoString;
+            if (infoText.scrollWidth > infoText.clientWidth) {
+                infoText.title = infoString;
+            } else {
+                infoText.title = '';
+            }
+        },
+
+        displayMultipleProviders: function(providers, progressSection) {
+            if (!progressSection) return;
+
+            // Clear existing content and replace with provider cards
+            progressSection.innerHTML = '';
+            progressSection.style.display = 'grid';
+            progressSection.className = 'subscription-providers-grid';
+
+            providers.forEach(function(provider) {
+                var card = document.createElement('div');
+                card.className = 'provider-card';
+
+                // Escape HTML to prevent XSS
+                function escapeHtml(unsafe) {
+                    return unsafe
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#039;");
+                }
+
+                var providerName = escapeHtml(provider.provider_name || 'Unknown');
+                var total = escapeHtml(provider.total || 'N/A');
+                var surplus = escapeHtml(provider.surplus || 'N/A');
+                var expire = escapeHtml(provider.expire || 'N/A');
+                var daysLeft = escapeHtml(provider.day_left || 'N/A');
+                var percent = provider.percent || 0;
+
+                var html = '<div class="provider-card-header">' +
+                    '<div class="provider-name" title="' + providerName + '">' + providerName + '</div>' +
+                    '</div>' +
+                    '<div class="provider-card-body">' +
+                    '<div class="provider-info-row">' +
+                    '<span class="provider-label"><%:Total%>:</span>' +
+                    '<span class="provider-value">' + total + '</span>' +
+                    '</div>' +
+                    '<div class="provider-info-row">' +
+                    '<span class="provider-label"><%:Remaining%>:</span>' +
+                    '<span class="provider-value">' + surplus + '</span>' +
+                    '</div>';
+
+                // Only show expiration info if available
+                if (expire !== 'null' && expire !== 'N/A') {
+                    html += '<div class="provider-info-row">' +
+                        '<span class="provider-label"><%:Expire Date%>:</span>' +
+                        '<span class="provider-value provider-expire">' + expire + '</span>' +
+                        '</div>';
+                }
+
+                if (daysLeft !== 'null' && daysLeft !== 'N/A') {
+                    html += '<div class="provider-info-row">' +
+                        '<span class="provider-label"><%:Days Left%>:</span>' +
+                        '<span class="provider-value">' + daysLeft + ' <%:days%></span>' +
+                        '</div>';
+                }
+
+                html += '</div>';
+
+                card.innerHTML = html;
+                progressSection.appendChild(card);
+            });
         },
 
         showNoInfo: function() {
